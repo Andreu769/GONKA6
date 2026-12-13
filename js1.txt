@@ -1,0 +1,151 @@
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const highScoreDisplay = document.getElementById('highScoreDisplay');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const pauseScreen = document.getElementById('pauseScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const pauseBtnTop = document.getElementById('pauseBtnTop');
+        const finalScore = document.getElementById('finalScore');
+        const diffButtons = document.querySelectorAll('.btn-difficulty');
+
+        let gameState = 'START';
+        let score = 0;
+        let highScore = localStorage.getItem('turbo_racer_highscore') || 0;
+        highScoreDisplay.textContent = highScore;
+
+        let currentDifficulty = 'easy';
+        let settings = {
+            easy: { lives: 3, baseSpeed: 6.5, trafficDensity: 95, enemySpeedMod: 2.0 },
+            normal: { lives: 2, baseSpeed: 8.5, trafficDensity: 75, enemySpeedMod: 2.8 },
+            hard: { lives: 1, baseSpeed: 10.5, trafficDensity: 55, enemySpeedMod: 3.8 }
+        };
+
+        let lives = 3;
+        let gameSpeed = 6.5;
+        let roadOffset = 0;
+
+        const road = { left: 60, right: 360, width: 300, lanes: 3 };
+        const player = { x: 210 - 20, y: 520, width: 40, height: 75, speed: 8.5, color: '#ff3366', shieldTimer: 0 };
+
+        let enemies = [];
+        let items = [];
+        let enemySpawnTimer = 0;
+        let itemSpawnTimer = 0;
+
+        const keys = { left: false, right: false };
+        let touchLeft = false;
+        let touchRight = false;
+
+        diffButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                diffButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDifficulty = btn.getAttribute('data-diff');
+            });
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                togglePause();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            if (x < canvas.width / 2) {
+                touchLeft = true;
+                touchRight = false;
+            } else {
+                touchRight = true;
+                touchLeft = false;
+            }
+        });
+
+        canvas.addEventListener('pointerup', () => {
+            touchLeft = false;
+            touchRight = false;
+        });
+
+        canvas.addEventListener('pointercancel', () => {
+            touchLeft = false;
+            touchRight = false;
+        });
+
+        pauseBtnTop.addEventListener('click', togglePause);
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                pauseGame();
+            } else if (gameState === 'PAUSED') {
+                resumeGame();
+            }
+        }
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        resumeBtn.addEventListener('click', resumeGame);
+
+        function startGame() {
+            const cfg = settings[currentDifficulty];
+            lives = cfg.lives;
+            gameSpeed = cfg.baseSpeed;
+            score = 0;
+            enemies = [];
+            items = [];
+            enemySpawnTimer = 0;
+            itemSpawnTimer = 0;
+            player.x = 210 - player.width / 2;
+            player.shieldTimer = 0;
+            touchLeft = false;
+            touchRight = false;
+            updateUI();
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        function pauseGame() {
+            gameState = 'PAUSED';
+            pauseScreen.classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            pauseScreen.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        function updateUI() {
+            scoreDisplay.textContent = Math.floor(score);
+            let hearts = '';
+            for (let i = 0; i < lives; i++) hearts += '❤️ ';
+            livesDisplay.textContent = hearts.trim() || '💔';
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            finalScore.textContent = Math.floor(score);
+            if (score > highScore) {
+                highScore = Math.floor(score);
+                localStorage.setItem('turbo_racer_highscore', highScore);
+                highScoreDisplay.textContent = highScore;
+            }
+            gameOverScreen.classList.remove('hidden');
+        }
